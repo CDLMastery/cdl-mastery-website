@@ -56,9 +56,33 @@ function start(list,name){clearInterval(timer);qs=list;mode=name;at=0;results=[]
 function tick(){let t=Math.ceil((end-Date.now())/1000);if(t<=0)finish();else if($('clock'))$('clock').textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0')}
 modal.onclose=()=>clearInterval(timer)
 function isLong(){return page===10&&qs?.length===50}
-function ask(){if(at>=qs.length)return finish();let [q,o]=qs[at];pop((isLong()?'<progress max="50" value="'+at+'"></progress>':'')+'<small>'+mode+' · '+(at+1)+' / '+qs.length+'　<span id="clock"></span></small>'+q+o.map((x,i)=>btn(x,'answer('+i+')','option')).join(''));if(mode==='Exam')tick()}
+function ask(){
+ if(at>=qs.length)return finish()
+ const [q,options]=qs[at]
+ pop('<small>'+mode+' · '+(at+1)+' / '+qs.length+'　<span id="clock"></span></small><progress max="'+qs.length+'" value="'+at+'"></progress><div style="font-weight:700;margin:12px 0">'+q+'</div>'+
+ options.map((v,i)=>'<button class="option answerChoice" aria-pressed="false" onclick="answer('+i+')"><span>'+'ABCD'[i]+'</span>'+v+'</button>').join('')+
+ '<div class="examNav" style="justify-content:flex-end"><button id="advance" class="primary" disabled style="opacity:.5;cursor:default" onclick="at++;ask()">'+(at===qs.length-1?'See results':'Next →')+'</button></div><div id="feedback" aria-live="polite"></div>')
+ if(mode==='Exam')tick()
+}
 function explain(i){let [q,o,c,e,j]=qs[i];return '<p><b>'+(results[i]===c?'Correct':'Your answer — '+(results[i]??'Unanswered'))+'</b></p><b>Answer — '+c+'</b><p>'+e+'</p>'+(qs[i][8]!=null?'<a href="index.html?sign='+qs[i][8]+'">Review sign →</a>':qs[i][5]?localSources(qs[i]):page===10?'<a href="#lesson'+j+'" onclick="modal.close()">Review '+carLessons[j][0]+' →</a>':'<a href="guides.html#g'+j+'">'+guides[j][0]+' guide ↗</a>')}
-function answer(j){results[at]=qs[at][1][j];if(isLong())saveLocal();if(mode==='Exam'){at++;ask()}else pop((isLong()?'<small>'+mode+' · '+(at+1)+' / 50</small>':'')+qs[at][0]+explain(at)+'<p>'+btn(at===qs.length-1?'See results':'Next question →','at++;ask()')+'</p>')}
+function answer(j){
+ const examMode=mode==='Exam'
+ if(!examMode&&results[at]!==undefined)return
+ results[at]=qs[at][1][j]
+ if(isLong())saveLocal()
+ inside.querySelectorAll('.answerChoice').forEach((b,i)=>{
+  b.setAttribute('aria-pressed',i===j)
+  if(!examMode){
+   b.disabled=true
+   if(qs[at][1][i]===qs[at][2])b.style.cssText='background:#e6faef;border-color:#168150;color:#095c36'
+   else if(i===j)b.style.cssText='background:#fff1ef;border-color:#be433b;color:#93251d'
+  }
+ })
+ inside.querySelector('progress').value=at+1
+ $('advance').disabled=false
+ $('advance').removeAttribute('style')
+ if(!examMode)$('feedback').innerHTML=explain(at)
+}
 function finish(){clearInterval(timer);if(isLong())return finishLocal();let score=qs.filter((q,i)=>q[2]===results[i]).length+' / '+qs.length;state.scores[mode]=score;persist();if(page===10)carScores();pop('<h2>'+mode+' · '+score+'</h2>'+btn('Try again','start(shuffle(qs),mode)')+qs.map((q,i)=>'<hr>'+q[0]+explain(i)).join(''))}
 if(page===4)guides.forEach(([n],i)=>{if(state.scores[n])$('g'+i).innerHTML+='<p>Last score '+state.scores[n]+'</p>'})
 function flash(reveal=false){if(!state.deck.length)state.deck=shuffle(terms.map((_,i)=>i));let [n,d,e,i]=terms[state.deck[0]];$('flash').innerHTML='<small>Recall the definition</small><h2>'+n+'</h2>'+(reveal?d+'<p>'+e+'</p><a href="guides.html#g'+i+'">Review lesson</a><p>'+btn('Review soon','rate(3)')+'　'+btn('Got it','rate(999)')+'</p>':btn('Reveal answer','flash(true)'))}
@@ -92,7 +116,7 @@ return (opts?'<label for="pathway">Applicant type</label><select id="pathway" on
 function carKey(i){return i===undefined?'Car practice':'Car · '+carLessons[i][0]}
 function carTest(i){
 const selected=carLessons.flatMap((_,j)=>i===undefined||i===j?shuffle(carQuestions.filter(q=>+q[0]===j)).slice(0,i===undefined?2:4):[])
-start(shuffle(selected).map(([j,q,c,a,b,e])=>[q,shuffle([c,a,b]),c,e,+j]),carKey(i))
+start(shuffle(selected).map(([j,q,c,a,b,e])=>[q,shuffle([c,a,b,alternatives.car[carQuestions.findIndex(item=>item[1]===q)]]),c,e,+j]),carKey(i))
 }
 function carScores(){
 if($('region').value)drawState()
@@ -114,14 +138,15 @@ document.querySelectorAll('.skill input').forEach(b=>{b.checked=state.carSkills.
 carScores()
 }
 const rules={"AL":["15 years",6,50,"midnight",1,2,1,1,70],"AK":["14 years",6,40,"1 a.m.",0,2,1,0,55],"AZ":["15 years 6 months",6,30,"midnight",1,1,0,1,65],"AR":["14 years",6,0,"11 p.m.",1,1,1,2,65],"CA":["15 years 6 months",6,50,"11 p.m.",0,2,1,1,65],"CO":["15 years",12,50,"midnight",0,1,0,1,65],"CT":["16 years",6,40,"11 p.m.",0,2,1,1,55],"DE":["16 years",6,50,"10 p.m.",1,2,1,1,55],"DC":["16 years",6,40,"11 p.m.",0,2,1,1,55],"FL":["15 years",12,50,"11 p.m.",-1,1,1,2,65],"GA":["15 years",12,40,"midnight",0,1,1,1,70],"HI":["15 years 6 months",6,50,"11 p.m.",1,2,1,1,60],"ID":["14 years 6 months",6,50,"special",1,2,0,1,75],"IL":["15 years",9,50,"10 p.m.",1,2,1,1,55],"IN":["15 years",6,50,"10 p.m.",0,2,1,1,55],"IA":["14 years",12,20,"12:30 a.m.",-1,1,1,1,65],"KS":["14 years",12,50,"9 p.m.",1,2,1,2,75],"KY":["15 years",6,60,"midnight",1,2,1,0,65],"LA":["15 years",6,50,"11 p.m.",1,2,1,1,70],"ME":["15 years",6,70,"midnight",0,2,1,1,75],"MD":["15 years 9 months",9,60,"midnight",0,2,1,1,70],"MA":["16 years",6,40,"12:30 a.m.",0,2,0,1,65],"MI":["14 years 9 months",6,50,"10 p.m.",1,1,1,1,70],"MN":["15 years",6,50,"midnight",1,2,1,1,65],"MS":["15 years",12,0,"10 p.m.",-1,2,1,0,70],"MO":["15 years",6,40,"1 a.m.",1,1,0,1,60],"MT":["14 years 6 months",6,50,"11 p.m.",1,2,0,0,65],"NE":["15 years",6,50,"midnight",1,1,0,0,70],"NV":["15 years 6 months",6,50,"10 p.m.",0,2,0,1,65],"NH":["15 years 6 months",0,40,"1 a.m.",1,0,0,1,65],"NJ":["16 years",6,50,"11 p.m.",1,2,1,1,55],"NM":["15 years",6,50,"midnight",1,2,1,0,75],"NY":["16 years",6,50,"9 p.m.",1,2,1,1,65],"NC":["15 years",9,60,"9 p.m.",1,2,1,0,70],"ND":["14 years",12,50,"later",-1,2,1,0,75],"OH":["15 years 6 months",6,50,"midnight",1,1,0,3,65],"OK":["15 years",6,50,"10 p.m.",1,1,1,2,70],"OR":["15 years",6,100,"midnight",0,2,1,1,55],"PA":["16 years",6,65,"11 p.m.",1,1,0,1,70],"RI":["16 years",6,50,"1 a.m.",1,2,1,1,55],"SC":["15 years",6,40,"6 p.m.",2,2,1,1,70],"SD":["14 years",9,50,"10 p.m.",0,1,0,0,80],"TN":["15 years",6,50,"11 p.m.",1,1,1,1,70],"TX":["15 years",6,30,"midnight",1,2,1,2,75],"UT":["15 years",6,40,"midnight",0,2,1,0,70],"VT":["15 years",12,40,"none",0,2,0,1,55],"VA":["15 years 6 months",9,45,"midnight",1,2,0,1,70],"WA":["15 years",6,50,"1 a.m.",0,2,1,1,60],"WV":["15 years",6,50,"10 p.m.",0,1,1,1,55],"WI":["15 years",6,50,"midnight",1,2,1,2,70],"WY":["15 years",10,50,"11 p.m.",1,2,0,0,75]},references=["https://www.iihs.org/research-areas/teenagers/graduated-licensing-laws-table","https://www.iihs.org/research-areas/seat-belts/seat-belt-law-table","https://www.iihs.org/research-areas/distracted-driving/electronic-device-laws","https://www.iihs.org/research-areas/speed/speed-limit-laws"]
+const alternatives=fourthChoices()
 function stateBank(code,mix=shuffle){
 const [name,,url]=regions.find(r=>r[1]===code)
 const [age,hold,hours,night,pass,belt,primary,phone,speed]=rules[code]
 const output=[]
 function item(source,question,correct,others,why){
-const answers=mix([...new Set(others)].filter(s=>s!==correct)).slice(0,2)
+const pool=mix([...new Set(others)].filter(s=>s!==correct)),answers=pool.slice(0,2)
 if(answers.length!==2||!correct)throw Error(code+question)
-output.push([question,mix([correct,...answers]),correct,why,null,references[source],url,name])
+output.push([question,four(mix([correct,...answers]),pool[2]||alternatives.rules[[correct,...answers].sort().join("|")],question),correct,why,null,references[source],url,name])
 }
 const minAge={NH:'supervised practice without a formal learner permit',AZ:'a graduated instruction permit outside instructor-only lessons',ID:'the supervised instruction permit program',NE:'a standard learner permit, excluding school permits',NJ:'a special learner permit through a driving school',MT:'the approved traffic education route',MI:'a Level 1 learner license',WA:'the driver education route',OK:'a learner permit with qualifying driver education',IN:'a learner permit with driver education',IL:'a learner permit with driver education',SD:'an instruction permit'}[code]||'the regular teen learner stage'
 item(0,'A teen meets all training and consent requirements. What is the earliest age listed for '+minAge+' in '+name+'?',age,['14 years','15 years','15 years 6 months','16 years','17 years'],'The learner stage starts at '+age+' on this pathway. This is supervised driving. Special programs, training and school enrollment can change eligibility.')
@@ -373,7 +398,7 @@ const a=state.stateOnlyV1[code],pool=carPool(code,a.seed)
 clearInterval(timer)
 mode=name+' · State practice'
 qs=a.ids.map(i=>pool[i])
-results=a.answers.map((index,i)=>qs[i][1].slice().sort()[index])
+results=a.answers.map((index,i)=>(a.four?qs[i][1]:qs[i][1].original).slice().sort()[index])
 at=results.length
 persist()
 drawState()
@@ -381,7 +406,7 @@ ask()
 }
 function saveLocal(){
 const attempt=state.stateOnlyV1[$('region').value]
-attempt.answers=results.map((v,i)=>qs[i][1].slice().sort().indexOf(v))
+attempt.four=true;attempt.answers=results.map((v,i)=>qs[i][1].slice().sort().indexOf(v))
 persist()
 drawState()
 }
@@ -482,7 +507,7 @@ for(let [tag,amount,title] of [['sign',8,'Road signs'],['J',7,'Right-of-way'],['
 const pool=permitItems.filter(([type])=>tag==='sign'?!isNaN(+type):type===tag)
 for(let [type,q,c,a,b,e] of mix(pool).slice(0,amount)){
 const pic=tag==='sign'?+type:null
-selected.push({row:[q,mix([c,a,b]),c,e,null,null,url,name],topic:title,pic})
+selected.push({row:[q,permitOptions(q,mix([c,a,b])),c,e,null,null,url,name],topic:title,pic})
 }}
 if(selected.length!==50)throw Error('Incomplete paper '+code+' '+selected.length)
 return mix(selected)
@@ -499,7 +524,7 @@ const skills=[],pictures=[]
 for(const [tag,q,c,a,b,e] of mix(permitItems)){
 const pic=isNaN(+tag)?null:+tag
 const topic=pic!==null?'Road signs':({J:'Right-of-way',L:'Road skills',S:'Safe driving'})[tag]
-;(pic!==null?pictures:skills).push({row:[q,mix([c,a,b]),c,e,null,null,url,name],topic,pic})
+;(pic!==null?pictures:skills).push({row:[q,permitOptions(q,mix([c,a,b])),c,e,null,null,url,name],topic,pic})
 }
 const signCount=f.signs||Math.max(0,f.n-combined.length-skills.length,local&&f.n<60?0:Math.round(f.n*.16))
 const required=f.n-signCount
@@ -527,6 +552,13 @@ state.permitV3??={}
 if(fresh||!state.permitV3[key]||state.permitV3[key].picks.length!==f.n)state.permitV3[key]={seed:Math.floor(Math.random()*4294967296),cursor:0,picks:Array(f.n).fill(null),flags:[]}
 const session=state.permitV3[key]
 testSession={key,local,code,session,f,paper:formatPaper(code,session.seed,local,f)}
+if(!session.four){
+ session.picks=session.picks.map((pick,i)=>{
+  const choices=testSession.paper[i].row[1]
+  return pick===null?null:choices.indexOf(choices.original[pick])
+ })
+ session.four=true
+}
 persist();drawState();paperPage(session.cursor)
 }
 
@@ -537,7 +569,7 @@ persist()
 if(i===paper.length)return paperCheck()
 let {row:[q,o],topic,pic}=paper[i]
 let picked=s.picks[i],flag=s.flags.includes(i)
-pop('<div class="examBody"><small>'+code+' · '+(f.signs?(pic!=null?'SIGNS':'KNOWLEDGE'):'PERMIT TEST')+'　'+(i+1)+' / '+paper.length+'</small><progress max="'+paper.length+'" value="'+s.picks.filter(v=>v!==null).length+'"></progress>'+(pic!=null?'<div class="examSign" role="img" aria-label="'+'Road sign illustration'+'">'+sign(pic)+'</div>':'')+'<h2>'+q+'</h2>'+o.map((v,j)=>'<button class="option answerChoice" aria-pressed="'+(picked===j)+'" onclick="paperPick('+j+')"><span>'+'ABC'[j]+'</span>'+v+'</button>').join('')+'<div class="examNav">'+(i?btn('Back','paperPage('+(i-1)+')','plain'):'')+btn(flag?'Unflag':'Flag','paperFlag()','plain')+btn(i===paper.length-1?'Review →':picked===null?'Skip →':'Next →','paperPage('+(i+1)+')')+'</div><button class="linkBtn" onclick="paperPage(testSession.paper.length)">Review answers · '+s.flags.length+' flagged</button></div>')
+pop('<div class="examBody"><small>'+code+' · '+(f.signs?(pic!=null?'SIGNS':'KNOWLEDGE'):'PERMIT TEST')+'　'+(i+1)+' / '+paper.length+'</small><progress max="'+paper.length+'" value="'+s.picks.filter(v=>v!==null).length+'"></progress>'+(pic!=null?'<div class="examSign" role="img" aria-label="'+'Road sign illustration'+'">'+sign(pic)+'</div>':'')+'<h2>'+q+'</h2>'+o.map((v,j)=>'<button class="option answerChoice" aria-pressed="'+(picked===j)+'" onclick="paperPick('+j+')"><span>'+'ABCD'[j]+'</span>'+v+'</button>').join('')+'<div class="examNav">'+(i?btn('Back','paperPage('+(i-1)+')','plain'):'')+btn(flag?'Unflag':'Flag','paperFlag()','plain')+btn(i===paper.length-1?'Review →':'Next →','paperPage('+(i+1)+')')+'</div><button class="linkBtn" onclick="paperPage(testSession.paper.length)">Review answers · '+s.flags.length+' flagged</button></div>')
 }
 function paperPick(j){
 const s=testSession.session
@@ -575,4 +607,19 @@ return '<article class="review"><hr><small>QUESTION '+(i+1)+(s.flags.includes(i)
 }).join('')+'</details>'
 }
 pop(body)
+}
+function fourthChoices(){return {"rules":{"Front and rear seats|Front seats only|No general adult belt mandate":"Rear seats only","No general adult mandate|Primary enforcement|Secondary enforcement":"Only after a collision","All drivers can make handheld calls anywhere|No separate total novice ban is listed|Some novice drivers face a broader ban that includes hands-free calls":"A ban only during daylight hours","A rear placement rule applies to at least some children|The front seat is required for infants|The state summary lists no specific rear-seat preference":"Only the middle seat is legal for all children","No general requirement listed in this category|Required in this category|Required only for commercial trucks":"Required only on commercial vehicles","Both adults must buckle up under the general law|Neither adult is covered by a general belt mandate|Only the driver is covered by the general adult rule":"Only the rear passenger must buckle up","Half an hour after sunset until half an hour before sunrise|Only after midnight|Sunset to sunrise":"From midnight until sunrise","Use headlights with the wipers|Use only parking lights|Wait until the streetlights come on":"Use the hazard flashers instead","Only vehicles directly behind the bus must stop|Stop and wait for the bus signals to clear|The opposing side is exempt from the bus stop requirement":"Stop only for a bus facing you","Proceed cautiously under the separate-roadway exception|Slow to no more than 10 mph under the special divided-road rule|Stop for the bus despite the divider":"Stop until the bus driver waves you across the median","From a one-way street onto a one-way street running left|From either a two-way or one-way street onto a one-way street running left|No general left-on-red permission":"From a one-way street onto a two-way street","No general extension to ordinary cars is listed|Only vehicles towing a trailer count|Yes, the rule extends to private vehicles under these conditions":"Only vehicles parked in a travel lane qualify","A driver license point system|A system without standard license points|Only insurance companies keep a record":"Automatic suspension for every moving violation","No routine proof listed|Proof at every renewal|Proof when renewing in person":"Only after a failed road test","No adult rear-seat requirement|Primary enforcement in every seat|Secondary enforcement for this passenger":"Enforcement only for out-of-state drivers","A holding restriction is listed for school and work zones|Holding is covered by the prohibition|No separate general prohibition on holding alone is listed":"Holding a phone is restricted only on toll roads","No general mandate in this category|Only a passenger may operate the device|Yes, it is listed for first convictions":"Only during the road test","Cameras are mandatory on every private car|No statewide authorization listed by the comparison|Yes, the comparison identifies camera authorization":"Authorized only for railroad crossings","A right turn is generally allowed after a complete stop and yielding|Wait for a signal permitting the turn|You must turn immediately without stopping":"Proceed after sounding the horn without stopping","A booster alone is sufficient|A lap belt alone is sufficient|Yes, rear-facing is specified":"A forward-facing booster is required","120 days|180 days|30 days":"90 days","$100|$25|No base fine listed":"$200","Both categories|Rural Interstate|Urban Interstate":"Neither category","No change until 18 points|Only a written warning applies|Revocation replaces the 90-day suspension":"An additional 30-day suspension only","Four|Six|Two":"Eight","Exactly one friend on every trip|No friends until age 18|No separate teen passenger cap listed":"Two friends on every trip regardless of age","Collision and comprehensive only|Personal injury protection and property damage liability|Rental reimbursement and towing":"Uninsured motorist coverage alone","One nonfamily passenger under 21 may ride|Only family members may ride for two full years|Three unrelated teens may ride immediately":"Up to four unrelated teens may ride","A licensed 18-year-old sibling alone|A licensed adult in a separate following vehicle|A properly licensed driver aged 21 or older seated beside the learner":"An unlicensed adult in the front seat","A qualified licensed parent or guardian|Another instruction permit holder|Any licensed coworker":"A licensed neighbor aged 17","A parking receipt|A permission text from a friend|A signed employer statement verifying employment and hours":"A copy of the vehicle registration","At any time that week|Before 6 a.m. on the test date|By noon after the missed test":"Within two days after the appointment","An eligible adult must accompany the driver|Any teenage friend is enough|No supervision is needed after passing the road test":"A school ID waives the restriction","Completion of approved driver education|The date of the first freeway trip|The number of different cars used":"The number of written test attempts","At least 18|At least 19|At least 21":"At least 25","Exactly one friend on every trip|No friends until age 18|Parental choice can affect the limit":"Three friends regardless of parental approval","Six|Ten|Three":"Twelve","No, the minimum age is 17|Yes, after six months at any age|Yes, time licensed is the only condition":"Yes, if the driver has never driven at night","Anywhere in the back|In another car immediately ahead|In the front passenger seat":"In the back seat directly behind the learner","18|19|21":"25","Any adult who has passed the knowledge test|At least 18 with six months of experience|At least 25 with at least three licensed years":"At least 16 with a learner permit","Adjacent drivers must always reverse|Only traffic leaving the school must stop|The special school loading-zone exception can apply":"Only vehicles in the bus lane must stop","It triggers a one-year revocation|It triggers only a letter|The total resets immediately":"It doubles the next registration fee","At least 18|At least 20|At least 25":"At least 16","A passenger may read answers aloud|A separate road test replaces the knowledge test|Automated audio through headphones":"A friend may translate the questions without approval","Adds 30 days per conviction|Has no effect on the period|Subtracts a week":"Reduces the period by 30 days","A licensed driver aged at least 21|Any adult with an expired permit|Any driver aged 17":"A passenger with a learner permit","Eight points|Fifteen points|Twenty points":"Thirty points","A parent’s or guardian’s vehicle|Any rental vehicle|Any vehicle owned by a classmate":"Only a vehicle owned by the driving school","100 hours|25 hours|50 hours":"10 hours","12 correct|15 correct|16 correct":"14 correct","18 months|Ten years|Three months":"Five years","15 years|16 years 6 months|18 years 6 months":"14 years","One month|Six months|Three months":"Twelve months","No driving after 9 p.m.|No driving after midnight|No general nighttime curfew":"No driving after 6 p.m.","Slowing to watch for children|Turning right in front of it|Waiting behind the bus":"Leaving extra space beside the bus","Every first equipment violation|Only the tenth conviction|Second and later moving convictions":"Every parking ticket","Seven days|Six months|Two years":"Three years","A full mile on every road|Only after starting the turn|Three seconds, roughly 100 feet":"Only once the wheels begin to turn","A 90-day suspension|A written reminder only|An automatic five-year ban":"A mandatory written test with no suspension","A classmate|Any passenger|The employer":"The insurance agent","A parent or legal guardian|A teammate|The student alone":"The vehicle dealer","A 16-year-old intermediate driver|A fully licensed driver aged at least 18|A learner aged 21":"An unlicensed parent aged 25"},"permit":["Stop beyond the crosswalk","Speed up to enter ahead of traffic","The load limit for a bridge","The lowest legal speed in rain","A drawbridge","A permanent truck route","Use the shoulder to enter the ramp","A lane change to the right","Move across the center line","A narrow bridge ahead","When the engine overheats","At a highway exit","The shoulder becomes a travel lane","It identifies a hospital entrance","Whether your navigation system shows a delay","The driver with the larger car","Turn immediately if you signaled first","Pass on the shoulder","Reverse to the nearest stop line","Both must wait for a traffic officer","Enter first if you are turning right","Follow the car ahead without a separate stop","Yield only to traffic from the left","Wait beside the first vehicle in the intersection","Only if you remain in the opposing lane after passing","Flash the high beams instead of checking","Enter at half the speed of traffic","Make a U-turn across the median","Make the turn from the lane to your left","Move alongside the truck on its right","Watch only the mirror on the driver side","At a right angle to the roadway","On the first rail","Signal left to discourage passing","Angle them left halfway into the turn","Set cruise control to hold speed","Hazard lights instead of headlights","Pull the parking brake","Apply the parking brake before the pedal","Flash your brake lights repeatedly to warn them off","At the dashboard until the car passes","Accelerate along the shoulder","Follow another vehicle closely to stay alert","Take a larger dose to finish the trip sooner","A meal immediately after drinking","A minimum speed","A toll plaza","A county road","Only bicycles can approach from ahead","The pavement ends"],"car":["Continue at the posted speed if the road is empty","Keep a minimum speed","Follow the car ahead into the intersection","A permanent speed limit increase","Pass using the shoulder","Turn on the assumption the lane is clear","Wave the opposing driver through first","Follow the nearest vehicle without checking the other lane","Look only at the road directly ahead","Stop in the travel lane to recheck your route","Use the shoulder to get around the other car","Enter at a fixed speed regardless of traffic","Count vehicles in the next lane","Use cruise control to maintain the same speed","Move toward the middle of two lanes","Wait until you hear a horn","Interior lights","Accelerate through the water","Only the left side mirror","Increase speed to get through the fog sooner","Check only the view through the windshield","Flash the headlights to warn cyclists behind you","Turn the wheel and reverse in a different direction","Leave the engine running in Drive","Pull alongside the cab on its right","When the rear of your car can stay on the tracks","Move into the bike lane beside the cyclist","Enough room to share the lane side by side","Read it during a turn at low speed","Drive faster to shorten the trip","Take it with coffee and drive immediately","While backing out of a driveway"]}}
+
+
+// Keep the original seeded shuffle sequence so saved tests retain their questions.
+function four(options,extra,question){
+ if(!extra||options.includes(extra))throw Error('Check alternatives for '+question)
+ const position=Array.from(question+options.join('|')).reduce((h,c)=>Math.imul(h^c.charCodeAt(0),16777619)>>>0,2166136261)>>>30
+ const choices=options.slice()
+ choices.splice(position,0,extra)
+ choices.original=options
+ return choices
+}
+function permitOptions(q,options){
+ return four(options,alternatives.permit[permitItems.findIndex(x=>x[1]===q)],q)
 }
