@@ -48,23 +48,71 @@ function showSign(i){let [n,c,m,e]=signs[i];pop('<small>'+c+'</small>'+sign(i)+'
 if(page===1&&signs[params.get('sign')]&&Number.isInteger(+params.get('sign'))&&params.has('sign'))showSign(+params.get('sign'))
 function shuffle(arr){let a=arr.slice();for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 let qs,at,results,mode,end,timer,key
-function quiz(){start(shuffle(signs.map(([n,c,m,e],i)=>[sign(i)+'What does this sign mean?',shuffle([n,...shuffle(signs.filter(s=>s[0]!==n).map(s=>s[0])).slice(0,3)]),n,m+' '+e,0])).slice(0,10),'Sign quiz')}
-function take(i,n){return shuffle(bank[i]).slice(0,n).map(([q,o,k,e])=>[q,shuffle(o),o[k],e,i])}
-function practice(i){start(take(i,10),guides[i][0])}
-function exam(){start(shuffle(bank.flatMap((_,i)=>take(i,3))),'Exam')}
-function start(list,name){clearInterval(timer);qs=list;mode=name;at=0;results=[];end=Date.now()+1800000;ask();if(mode==='Exam')timer=setInterval(tick,500)}
+function quiz(){start(shuffle(signs.map(([n,c,m,e],i)=>[sign(i)+'What does this sign mean?',shuffle([n,...shuffle(signs.filter(s=>s[0]!==n).map(s=>s[0])).slice(0,3)]),n,m+' '+e,0])).slice(0,10),'Sign quiz',quiz)}
+const cdlLengths=[50,25,20,30,20,20,20,20,20]
+const cdlTitles=["General Knowledge","Air Brakes","Combination Vehicles","HazMat","Tank Vehicles","Doubles and Triples","Passenger Transport","School Bus","Pre-Trip Inspection"]
+let cdlTitle=""
+let newAttempt
+function take(i,n,seen=new Set()){
+ const distinct=new Map(bank[i].map(row=>[row[0].trim().toLowerCase(),row]))
+ const selected=shuffle([...distinct.entries()].filter(([key])=>!seen.has(key))).slice(0,n)
+ return selected.map(([key,[q,o,k,e]])=>{
+  seen.add(key)
+  return [q,shuffle(o),o[k],e,i]
+ })
+}
+function practice(i){
+ start(take(i,i===8?30:cdlLengths[i]),cdlTitles[i],()=>practice(i))
+}
+function exam(kind='0'){
+ kind=String(kind)
+ let list
+ const seen=new Set()
+ if(kind==='classA')list=shuffle([...take(0,50,seen),...take(2,20,seen)])
+ else if(kind==='mixed')list=shuffle(bank.slice(0,8).flatMap((_,i)=>take(i,i===0?15:5,seen)))
+ else list=take(+kind,cdlLengths[+kind])
+ cdlTitle=examName(kind)
+ const rows=list.map(([q,o,,,i])=>{
+  const j=bank[i].findIndex(r=>r[0]===q&&r[1].includes(o[0])&&o.every(v=>r[1].includes(v)))
+  return [i,j,o.map(v=>bank[i][j][1].indexOf(v))]
+ })
+ start(list,'Exam',()=>exam(kind),{kind,rows,minutes:Number($('examTime').value),at:0,picks:[]})
+}
+function start(list,name,again,session=null){
+ clearInterval(timer)
+ qs=list;mode=name;at=0;results=[]
+ newAttempt=again||(()=>start(shuffle(qs).map(([q,o,...rest])=>[q,shuffle(o),...rest]),mode))
+ const minutes=Number($('examTime')?.value||0)
+ liveAttempt=session
+ if(session){
+  at=session.at
+  results=session.picks.map((p,i)=>qs[i][1][p])
+ }
+ end=minutes?Date.now()+(session.remaining??minutes*60000):null
+ ask()
+ if(mode==='Exam'&&end&&liveAttempt)timer=setInterval(tick,500)
+}
 function tick(){let t=Math.ceil((end-Date.now())/1000);if(t<=0)finish();else if($('clock'))$('clock').textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0')}
-modal.onclose=()=>clearInterval(timer)
+modal.onclose=()=>{if(!modal.open){clearInterval(timer);pauseExam()}}
 function isLong(){return page===10&&qs?.length===50}
 function ask(){
  if(at>=qs.length)return finish()
  const [q,options]=qs[at]
- pop('<small>'+mode+' · '+(at+1)+' / '+qs.length+'　<span id="clock"></span></small><progress max="'+qs.length+'" value="'+at+'"></progress><div style="font-weight:700;margin:12px 0">'+q+'</div>'+
+ pop('<small style="padding-right:25px">'+(mode==='Exam'?cdlTitle:mode)+' · '+(at+1)+' / '+qs.length+'　<span id="clock"></span></small><progress max="'+qs.length+'" value="'+at+'"></progress><div style="font-weight:700;margin:12px 0">'+q+'</div>'+
  options.map((v,i)=>'<button class="option answerChoice" aria-pressed="false" onclick="answer('+i+')"><span>'+'ABCD'[i]+'</span>'+v+'</button>').join('')+
- '<div class="examNav" style="justify-content:flex-end"><button id="advance" class="primary" disabled style="opacity:.5;cursor:default" onclick="at++;ask()">'+(at===qs.length-1?'See results':'Next →')+'</button></div><div id="feedback" aria-live="polite"></div>')
- if(mode==='Exam')tick()
+ (mode==='Exam'?'<div id="tally" style="display:flex;justify-content:space-between;text-align:center;gap:5px;background:#eff5ff;border-radius:12px;padding:10px;font-size:14px"></div>':'')+'<div class="examNav" style="justify-content:flex-end"><button id="advance" class="primary" disabled style="opacity:.5;cursor:default" onclick="at++;ask()">'+(at===qs.length-1?(mode==='Exam'?'Submit exam':'See results'):'Next →')+'</button></div><div id="feedback" aria-live="polite"></div>')
+ if(mode==='Exam'){
+  if(results[at]!==undefined)answer(options.indexOf(results[at]))
+  updateTally();rememberExam()
+  if(end)tick();else $('clock').textContent='Untimed'
+ }
 }
-function explain(i){let [q,o,c,e,j]=qs[i];return '<p><b>'+(results[i]===c?'Correct':'Your answer — '+(results[i]??'Unanswered'))+'</b></p><b>Answer — '+c+'</b><p>'+e+'</p>'+(qs[i][8]!=null?'<a href="index.html?sign='+qs[i][8]+'">Review sign →</a>':qs[i][5]?localSources(qs[i]):page===10?'<a href="#lesson'+j+'" onclick="modal.close()">Review '+carLessons[j][0]+' →</a>':'<a href="guides.html#g'+j+'">'+guides[j][0]+' guide ↗</a>')}
+function explain(i){let [q,o,c,e,j]=qs[i];return '<p><b>'+(results[i]===c?'Correct':'Your answer — '+(results[i]??'Unanswered'))+'</b></p><b>Answer — '+c+'</b><p>'+e+'</p>'+(qs[i][8]!=null?'<a href="index.html?sign='+qs[i][8]+'">Review sign →</a>':qs[i][5]?localSources(qs[i]):j===8&&page!==10?'<a href="inspection.html">Review pre-trip inspection →</a>':page===10?'<a href="#lesson'+j+'" onclick="modal.close()">Review '+carLessons[j][0]+' →</a>':'<a href="guides.html#g'+j+'">'+guides[j][0]+' guide ↗</a>')}
+function updateTally(){
+ const count=qs.filter((r,i)=>results[i]===r[2]).length
+ const left=qs.length-results.length
+ $('tally').innerHTML=[[count,'Correct'],[left,'Remaining'],[Math.max(0,Math.ceil(qs.length*.8)-count),'To pass']].map(([v,t])=>'<div style="flex:1"><strong style="font-size:19px">'+v+'</strong><br>'+t+'</div>').join('')
+}
 function answer(j){
  const examMode=mode==='Exam'
  if(!examMode&&results[at]!==undefined)return
@@ -81,9 +129,15 @@ function answer(j){
  inside.querySelector('progress').value=at+1
  $('advance').disabled=false
  $('advance').removeAttribute('style')
+ if(examMode){updateTally();rememberExam()}
  if(!examMode)$('feedback').innerHTML=explain(at)
 }
-function finish(){clearInterval(timer);if(isLong())return finishLocal();let score=qs.filter((q,i)=>q[2]===results[i]).length+' / '+qs.length;state.scores[mode]=score;persist();if(page===10)carScores();pop('<h2>'+mode+' · '+score+'</h2>'+btn('Try again','start(shuffle(qs),mode)')+qs.map((q,i)=>'<hr>'+q[0]+explain(i)).join(''))}
+function finish(){clearInterval(timer);
+ if(liveAttempt){liveAttempt=null;try{localStorage.removeItem(attemptKey)}catch{}displayResume()}
+ if(isLong())return finishLocal();let score=qs.filter((q,i)=>q[2]===results[i]).length+' / '+qs.length;state.scores[mode]=score;persist();if(page===10)carScores();const correct=qs.filter((r,i)=>r[2]===results[i]).length
+const target=Math.ceil(qs.length*.8)
+const summary=mode==='Exam'||cdlTitles.includes(mode)?'<p><b>'+(correct>=target?'Passed':'Did not pass')+'</b> · '+Math.round(correct*100/qs.length)+'% · '+target+' correct required</p>':''
+pop('<h2>'+(mode==='Exam'?cdlTitle:mode)+' · '+score+'</h2>'+summary+btn('Try again','newAttempt()')+qs.map((q,i)=>'<hr>'+q[0]+explain(i)).join(''))}
 if(page===4)guides.forEach(([n],i)=>{if(state.scores[n])$('g'+i).innerHTML+='<p>Last score '+state.scores[n]+'</p>'})
 function flash(reveal=false){if(!state.deck.length)state.deck=shuffle(terms.map((_,i)=>i));let [n,d,e,i]=terms[state.deck[0]];$('flash').innerHTML='<small>Recall the definition</small><h2>'+n+'</h2>'+(reveal?d+'<p>'+e+'</p><a href="guides.html#g'+i+'">Review lesson</a><p>'+btn('Review soon','rate(3)')+'　'+btn('Got it','rate(999)')+'</p>':btn('Reveal answer','flash(true)'))}
 function rate(n){state.deck.splice(n,0,state.deck.shift());persist();flash()}
@@ -116,7 +170,7 @@ return (opts?'<label for="pathway">Applicant type</label><select id="pathway" on
 function carKey(i){return i===undefined?'Car practice':'Car · '+carLessons[i][0]}
 function carTest(i){
 const selected=carLessons.flatMap((_,j)=>i===undefined||i===j?shuffle(carQuestions.filter(q=>+q[0]===j)).slice(0,i===undefined?2:4):[])
-start(shuffle(selected).map(([j,q,c,a,b,e])=>[q,shuffle([c,a,b,alternatives.car[carQuestions.findIndex(item=>item[1]===q)]]),c,e,+j]),carKey(i))
+start(shuffle(selected).map(([j,q,c,a,b,e])=>[q,shuffle([c,a,b,alternatives.car[carQuestions.findIndex(item=>item[1]===q)]]),c,e,+j]),carKey(i),()=>carTest(i))
 }
 function carScores(){
 if($('region').value)drawState()
@@ -623,3 +677,59 @@ function four(options,extra,question){
 function permitOptions(q,options){
  return four(options,alternatives.permit[permitItems.findIndex(x=>x[1]===q)],q)
 }
+
+let liveAttempt=null
+const attemptKey='cdlm-exam-1'
+function rememberExam(){
+ if(!liveAttempt)return
+ const remaining=end===null?null:Math.max(0,end-Date.now())
+ const saved={...liveAttempt,remaining,at,picks:results.map((v,i)=>qs[i][1].indexOf(v))}
+ try{localStorage.setItem(attemptKey,JSON.stringify(saved))}catch{}
+}
+function savedExam(){
+ try{
+  const s=JSON.parse(localStorage.getItem(attemptKey))
+  if(!s||!['0','1','2','3','4','5','6','7','8','mixed','classA'].includes(s.kind))return
+  if(s.rows.length!==(cdlLengths[+s.kind]||(s.kind==='mixed'?50:70))||!Number.isInteger(s.at)||s.at<0||s.at>=s.rows.length)return
+  if(![0,10,15,30].includes(s.minutes)||s.remaining!==null&&(!Number.isFinite(s.remaining)||s.remaining<=0))return
+  if(!s.rows.every(([i,j,order])=>Number.isInteger(i)&&Number.isInteger(j)&&bank[i]?.[j]&&order.length===4&&order.slice().sort().join('')==='0123'))return
+  if(!Array.isArray(s.picks)||s.picks.length<s.at||s.picks.length>s.at+1||!s.picks.every(v=>[0,1,2,3].includes(v)))return
+  return s
+ }catch{}
+}
+function examName(kind){return cdlTitles[+kind]||(kind==='mixed'?'Mixed review':'Pennsylvania Class A')}
+function displayResume(){
+ const el=$('resumeExam')
+ if(!el)return
+ const s=savedExam()
+ el.hidden=!s
+ if(s){
+  const seconds=Math.ceil(s.remaining/1000)
+  $('resumeInfo').textContent=examName(s.kind)+' · Question '+(s.at+1)+' of '+s.rows.length+' · '+(s.remaining===null?'Untimed':Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+' left')
+ }
+}
+function resumeExam(){
+ const s=savedExam()
+ if(!s)return displayResume()
+ $('examTime').value=String(s.minutes)
+ const list=s.rows.map(([i,j,order])=>{
+  const [q,o,k,e]=bank[i][j]
+  return [q,order.map(n=>o[n]),o[k],e,i]
+ })
+ cdlTitle=examName(s.kind)
+ start(list,'Exam',()=>exam(s.kind),s)
+}
+function beginExam(kind){
+ if(savedExam()&&!confirm('Start a new exam and replace your saved attempt?'))return
+ exam(kind)
+}
+function pauseExam(){
+ if(!liveAttempt)return
+ clearInterval(timer)
+ rememberExam()
+ liveAttempt=null
+ displayResume()
+}
+window.addEventListener('pagehide',pauseExam)
+window.addEventListener('pageshow',e=>{if(e.persisted&&mode==='Exam'&&modal.open&&!liveAttempt&&$('advance'))modal.close();displayResume()})
+displayResume()
