@@ -117,6 +117,7 @@ function answer(j){
  const examMode=mode==='Exam'
  if(!examMode&&results[at]!==undefined)return
  results[at]=qs[at][1][j]
+ if(!examMode)student.practice(qs[at],results[at],mode)
  if(isLong())saveLocal()
  inside.querySelectorAll('.answerChoice').forEach((b,i)=>{
   b.setAttribute('aria-pressed',i===j)
@@ -132,12 +133,12 @@ function answer(j){
  if(examMode){updateTally();rememberExam()}
  if(!examMode)$('feedback').innerHTML=explain(at)
 }
-function finish(){clearInterval(timer);
+function finish(){clearInterval(timer);student.finishTest();
  if(liveAttempt){liveAttempt=null;try{localStorage.removeItem(attemptKey)}catch{}displayResume()}
  if(isLong())return finishLocal();let score=qs.filter((q,i)=>q[2]===results[i]).length+' / '+qs.length;state.scores[mode]=score;persist();if(page===10)carScores();const correct=qs.filter((r,i)=>r[2]===results[i]).length
 const target=Math.ceil(qs.length*.8)
 const summary=mode==='Exam'||cdlTitles.includes(mode)?'<p><b>'+(correct>=target?'Passed':'Did not pass')+'</b> · '+Math.round(correct*100/qs.length)+'% · '+target+' correct required</p>':''
-pop('<h2>'+(mode==='Exam'?cdlTitle:mode)+' · '+score+'</h2>'+summary+btn('Try again','newAttempt()')+qs.map((q,i)=>'<hr>'+q[0]+explain(i)).join(''))}
+pop('<h2>'+(mode==='Exam'?cdlTitle:mode)+' · '+score+'</h2>'+summary+btn('Try again','newAttempt()')+' <a href="dashboard.html">My Dashboard →</a>'+qs.map((q,i)=>'<hr>'+q[0]+explain(i)).join(''))}
 if(page===4)guides.forEach(([n],i)=>{if(state.scores[n])$('g'+i).innerHTML+='<p>Last score '+state.scores[n]+'</p>'})
 function flash(reveal=false){if(!state.deck.length)state.deck=shuffle(terms.map((_,i)=>i));let [n,d,e,i]=terms[state.deck[0]];$('flash').innerHTML='<small>Recall the definition</small><h2>'+n+'</h2>'+(reveal?d+'<p>'+e+'</p><a href="guides.html#g'+i+'">Review lesson</a><p>'+btn('Review soon','rate(3)')+'　'+btn('Got it','rate(999)')+'</p>':btn('Reveal answer','flash(true)'))}
 function rate(n){state.deck.splice(n,0,state.deck.shift());persist();flash()}
@@ -646,6 +647,7 @@ const good=i=>paper[i].row[1][s.picks[i]]===paper[i].row[2]
 const score=paper.filter((_,i)=>good(i)).length
 const name=paper[0].row[7]
 const grade=gradePaper(f,paper,good)
+student.permit(paper,s.picks,code)
 state.scores[key+'-permit']=score+' / '+f.n+' · '+(grade.passed?'Passed':'Did not pass')
 delete state.permitV3[key]
 persist();drawState()
@@ -733,3 +735,139 @@ function pauseExam(){
 window.addEventListener('pagehide',pauseExam)
 window.addEventListener('pageshow',e=>{if(e.persisted&&mode==='Exam'&&modal.open&&!liveAttempt&&$('advance'))modal.close();displayResume()})
 displayResume()
+
+
+// Local student progress shared across learning pages.
+const student=(()=>{
+ const key='cdlm.student.v1',day=()=>{let d=new Date();return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000}
+ const read=k=>{try{return JSON.parse(localStorage.getItem(k))||{}}catch{return {}}}
+ let memory
+ const get=()=>memory||Object.assign({days:[],right:0,total:0,miss:[],cleared:0,perfect:false},read(key))
+ function update(fn){
+  const data=get(),today=day()
+  if(!data.days.includes(today))data.days.push(today)
+  fn?.(data)
+  try{localStorage.setItem(key,JSON.stringify(data))}catch{
+   memory=data
+   if(!document.getElementById('saveWarning')){
+    let p=document.createElement('p');p.id='saveWarning';p.role='alert';p.textContent='Browser storage unavailable or full. New progress may be lost when leaving this page.';document.querySelector('header').after(p)
+   }
+  }
+ }
+ const nav=document.querySelector('#side nav')
+ if(nav&&!nav.querySelector('[href="dashboard.html"]'))nav.insertAdjacentHTML('afterbegin','<a aria-label="My Dashboard" title="My Dashboard" href="dashboard.html"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h7v10H3zM14 3h7v6h-7zM3 17h7v4H3zM14 13h7v8h-7z"/></svg><span>My Dashboard</span></a>')
+ const academy=$('academy')
+ if(academy)new MutationObserver(()=>{if(academy.querySelector('.ac-unlocked'))update()}).observe(academy,{childList:true})
+ document.addEventListener('click',e=>{if(e.target.closest('.fc-rate button[data-rate]:enabled'))update()},true)
+ function record(data,[q,o,c,e],choice,topic){
+  if(choice==null)return
+  data.total++
+  let index=data.miss.findIndex(x=>x.q===q&&x.c===c&&x.topic===topic)
+  if(choice===c){
+   data.right++
+   if(index>=0){data.miss.splice(index,1);data.cleared++}
+  }else if(index<0)data.miss.push({q,o,c,e,topic})
+ }
+ function practice(row,choice,label){update(d=>record(d,row,choice,label))}
+ function finishTest(){
+  update(d=>{
+   if(mode==='Exam')qs.forEach((row,i)=>record(d,row,results[i],cdlTitles[row[4]]))
+   if(mode!=='Exam'&&qs.length&&qs.every((row,i)=>row[2]===results[i]))d.perfect=true
+  })
+ }
+ function permit(paper,picks,code){
+  update(d=>paper.forEach(({row,pic},i)=>{
+   const copy=row.slice()
+   if(Number.isInteger(pic))copy[0]=sign(pic)+copy[0]
+   record(d,copy,row[1][picks[i]],code+' permit')
+  }))
+ }
+ const panel=$('studentHome')
+ if(panel){
+  const names=["Air Brakes","Pre-Trip Inspection","Road Signs","HazMat Placards","Intersections","Turns","Railroad Crossings","Work Zones","Following Distance","Speed Management","Lane Positioning","Parking & Backing","Curves & Downgrades","Night Driving","Bad Weather Driving","Hazard Perception","Emergency Actions"]
+  const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+  const icon=path=>'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+path+'"/></svg>'
+  const glyphs=['M12 21V6M3 4q5-2 9 2 4-4 9-2v15q-5-2-9 2-4-4-9-2z','M12 2c1 6-8 9-7 14a7 7 0 0014-1q0-4-4-8l-1 4z','M21 12a9 9 0 11-18 0 9 9 0 0118 0M8 12l3 3 5-6','M3 12a9 9 0 109-9q-5 0-8 5m0-5v5h5M9 12l2 2 4-4','M6 3h12v5a6 6 0 01-12 0zM6 5H2q0 6 5 6m11-6h4q0 6-5 6m-5 3v6m-5 1h10','M12 2l3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1z']
+  const home=()=>{
+   const d=get(),a=read('cdlm.academy.1'),done=a.done||{},today=day(),dates=new Set(d.days)
+   let run=0,best=0,streak=0
+   for(const t of dates)if(!dates.has(t-1)){run=1;while(dates.has(t+run))run++;best=Math.max(best,run)}
+   let end=dates.has(today)?today:today-1
+   while(dates.has(end-streak))streak++
+   let lessons=0,xp=0
+   const courses=names.map((name,n)=>{
+    const size=n<2?20:6
+    let count=0,next=-1
+    for(let i=0;i<size;i++){if(done[n+'-'+i]){count++;lessons++;xp+=i===size-1?(n<2?20:15):10}else if(next<0)next=i}
+    return {name,n,count,next,size}
+   })
+   const active=courses.find(c=>c.n===Number(a.last?.split('-')[0])&&c.next>=0)||courses.find(c=>c.count&&c.next>=0)||courses.find(c=>c.next>=0)
+   const badges=[['First step','Finish a lesson',lessons>0],['On a roll','Study 7 days in a row',best>=7],['Perfect score','Ace a practice quiz',d.perfect],['Comeback','Correct a past mistake',d.cleared>0],['Course finisher','Complete one course',courses.some(c=>c.count===c.size)],['CDL Master','Finish all 130 lessons',lessons===130]]
+   const earned=badges.filter(b=>b[2]).length
+   const week=Array.from({length:7},(_,i)=>{
+    let t=today-6+i,label=new Date(t*86400000).toLocaleDateString('en-US',{weekday:'short',timeZone:'UTC'})
+    return '<span class="'+(dates.has(t)?'studied':'')+'" aria-label="'+label+(dates.has(t)?' studied':' no activity')+'">'+(i===6?'Today':label)+'<i>'+(dates.has(t)?'✓':'·')+'</i></span>'
+   }).join('')
+   panel.innerHTML=`<div class="dashTop"><h1>My Dashboard</h1><a href="guides.html">All courses →</a></div>
+    <section class="journey"><div><small>STUDY ACADEMY</small><h2>${active?active.name:'All courses complete'}</h2>
+    <p>${active?'Lesson '+(active.next+1)+' of '+active.size:'Review any lesson'} · ${xp} XP earned</p>
+    <a href="guides.html#${active?'lesson-'+active.n+'-'+active.next:'academy'}">${active?(a.last||lessons?'Continue studying':'Start studying'):'Review courses'} →</a></div>
+    <div class="ring" style="--pct:${lessons/130*100}%"><div><strong>${lessons} / 130</strong>Lessons</div></div></section>
+    <div class="dashGrid"><section><h2>${icon(glyphs[1])} ${streak}-day streak</h2><div class="week">${week}</div>
+    <p>Best streak · ${best} days</p><p>Finish a lesson, rate a flashcard, answer a practice or review question, or submit a test each day.</p></section>
+    <section><h2>${icon(glyphs[3])} Mistake review</h2>
+    <div class="summary"><b>${d.miss.length} to review</b><b>${d.total?Math.round(100*d.right/d.total)+'% correct':'No scores yet'}</b></div>
+    <p>${d.right} of ${d.total} practice and test answers correct. Review attempts don’t change this score.</p>
+    ${d.miss.length?'<button id="reviewNow" class="primary">Review mistakes →</button>':'<a href="practice.html">Start a practice test →</a>'}
+    </section></div>
+    <div class="dashTop"><h2>Badges</h2><b>${earned} of 6 earned</b></div>
+    <div class="awards">${badges.map(([name,goal,on],i)=>`<article class="${on?'earned':''}"><i>${icon(glyphs[i])}</i><div><strong>${name}</strong><p>${goal}</p><small>${on?'✓ Earned':'Locked'}</small></div></article>`).join('')}</div>
+    <p class="localNote">Free · No account needed. Lessons and XP carry over. Activity dates, accuracy and missed questions count from your first session with this dashboard update. Progress stays in this browser. Clearing site data resets it. <a href="privacy.html">Privacy</a></p>`
+   if($('reviewNow'))$('reviewNow').onclick=()=>review(shuffle(d.miss),0,0)
+  }
+  // Only reconstruct basic shapes and text from locally saved picture questions.
+  function promptContent(raw){
+   const tpl=document.createElement('template');tpl.innerHTML=raw
+   function clean(node){
+    if(node.nodeType===3)return document.createTextNode(node.data)
+    
+    if(!['svg','path','rect','circle','ellipse','g','polygon','polyline','line','text','tspan'].includes(node.localName))return document.createTextNode('')
+    const el=document.createElementNS('http://www.w3.org/2000/svg',node.localName)
+    for(const attr of node.attributes)if(/^(viewBox|d|points|x|y|x1|y1|x2|y2|cx|cy|rx|ry|r|fill|stroke|stroke-width|stroke-linecap|stroke-linejoin|stroke-dasharray|transform|font-family|font-size|font-weight|text-anchor|opacity|aria-label|role|width|height)$/.test(attr.name)&&!/[\\]|url\s*\(/i.test(attr.value))el.setAttribute(attr.name,attr.value)
+    for(const child of node.childNodes)el.append(clean(child))
+    return el
+   }
+   const box=document.createElement('div')
+   for(const svg of tpl.content.querySelectorAll('svg')){const drawing=clean(svg),alt=svg.closest('[aria-label]')?.getAttribute('aria-label');if(alt){drawing.setAttribute('aria-label',alt);drawing.setAttribute('role','img')}box.append(drawing);svg.remove()}
+   box.append(document.createTextNode(tpl.content.textContent))
+   return box
+  }
+  function review(list,n,correct){
+   if(n>=list.length){
+    home();pop('<h2>Review complete</h2><p>'+correct+' of '+list.length+' correct. '+get().miss.length+' remaining.</p><button class="primary" id="returnDash">Back to dashboard</button>')
+    $('returnDash').onclick=()=>modal.close();return
+   }
+   const item=list[n],options=shuffle(item.o)
+   pop('<small>'+esc(item.topic)+' · '+(n+1)+' / '+list.length+'</small><h2 id="retryPrompt"></h2>'+options.map((v,i)=>'<button class="option answerChoice"><span>'+('ABCD'[i])+'</span>'+esc(v)+'</button>').join('')+'<div id="retryNote" role="status"></div><button class="primary" disabled id="retryNext">'+(n+1===list.length?'Finish':'Next →')+'</button>')
+   $('retryPrompt').append(promptContent(item.q))
+   const buttons=inside.querySelectorAll('.answerChoice')
+   buttons.forEach((b,i)=>b.onclick=()=>{
+    const good=options[i]===item.c
+    buttons.forEach((el,k)=>{el.disabled=true;if(options[k]===item.c)el.style.background='#dcfce7';else if(k===i)el.style.background='#ffe6e3'})
+    update(data=>{if(good){
+     const pos=data.miss.findIndex(x=>x.q===item.q&&x.c===item.c&&x.topic===item.topic)
+     if(pos>=0){data.miss.splice(pos,1);data.cleared++}
+    }})
+    $('retryNote').innerHTML='<p><b>'+(good?'Correct! Removed from review.':'Keep practicing. Correct answer — '+esc(item.c))+'</b></p><p>'+esc(item.e)+'</p>'
+    $('retryNext').disabled=false
+    $('retryNext').onclick=()=>review(list,n+1,correct+Number(good))
+    home()
+   })
+  }
+  home()
+  window.addEventListener('storage',home)
+  window.addEventListener('pageshow',home)
+ }
+ return {practice,finishTest,permit}
+})()
+
