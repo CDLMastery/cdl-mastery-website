@@ -817,7 +817,7 @@ function drawReadiness(d){
   const stage=value===null?'Getting started':solo?'Exam average':accuracy==null?'Preliminary · exams only':avg==null?'Preliminary · practice only':'Practice + exams'
   const usePractice=!solo&&(count<10||avg!==null&&accuracy<avg)
   const action=isCar?'Take a permit test':usePractice?'Practice this subject':'Take a mock exam'
-  const href=isCar?'car.html':usePractice?'practice.html':'exam.html'
+  const href=isCar?'car.html':(usePractice?'practice.html':'exam.html')+'?subject='+encodeURIComponent(id.slice(3))
   const advice=isCar?'Choose the same state and test format for your next attempt.':usePractice?(count<10?'Answer '+(10-count)+' more practice '+(count===9?'question':'questions')+' for a practice score.':'Focus on questions you missed in this subject.'):avg===null?'Submit a mock exam for this subject.':'Take another exam to check your consistency.'
   const breakdown=(!solo?'<p>Practice <b>'+hits+' / '+count+' correct</b></p>':'')+'<p>Mock exams <b>'+(x.length?x.map(t=>t.hits+'/'+t.size).join(' · '):'None yet')+'</b></p>'
   $('readyReport').innerHTML='<div class="readyLine"><strong>'+(value===null?'—':value+'%')+'</strong><span>'+stage+'</span></div><div class="readyBar"><div style="width:'+(value??0)+'%"></div></div>'+breakdown+'<p>'+advice+'</p><a href="'+href+'">'+action+' →</a><details><summary>How this estimate works</summary><p>'+(solo?'This format uses the average percentage from up to three recent submitted mock exams.':'Your last 50 practice answers count for 40% after 10 answers. The average of your last three submitted mock exams counts for 60%. If only one is available, it supplies the preliminary score.')+' Timed-out questions count as incorrect on exams. Lesson XP and mistake retries are excluded. Tracking starts with this update.</p></details>'
@@ -919,3 +919,17 @@ let selectedTrack
  return {practice,finishTest,permit}
 })()
 
+
+// Launch the same shuffled session as the corresponding test card.
+;(()=>{
+ const subject=params.get('subject')
+ if(!subject||![4,6].includes(page))return
+ const standard=cdlTitles.some((_,i)=>String(i)===subject)
+ if(!standard&&!(page===6&&['mixed','classA'].includes(subject)))return
+ const destination=new URL(location.href)
+ destination.searchParams.delete('subject')
+ history.replaceState(history.state,'',destination)
+ if(page===4)practice(Number(subject))
+ else if(String(savedExam()?.kind)===subject)resumeExam()
+ else beginExam(subject)
+})()
