@@ -799,16 +799,40 @@ function drawReadiness(d){
  const all=d.readiness||{}
  const tracks=cdlTitles.map((title,i)=>['cdl'+i,title])
  tracks.push(['cdlmixed','Mixed review'],['cdlclassA','Pennsylvania Class A'])
- for(const id of Object.keys(all).sort()){
-  const m=id.match(/^car-([A-Z]{2})-(\d+)-(\d+)$/)
-  if(m)tracks.push([id,m[1]+' permit · '+m[3]+' questions'])
- }
+ tracks.unshift(['car','Regular car license (Class C)'])
  const select=$('readySubject')
  for(const [id,label] of tracks)select.add(new Option(label,id))
- const recent=selectedTrack||d.recentTrack
- if(tracks.some(t=>t[0]===recent))select.value=recent
+ const recent=selectedTrack||d.recentTrack||'cdl0'
+ const previous=recent.match(/^car-([A-Z]{2})-(\d+)-\d+$/)
+ select.value=previous?'car':tracks.some(t=>t[0]===recent)?recent:'cdl0'
+ const box=document.createElement('div')
+ box.className='permitChoice'
+ box.innerHTML='<label for="readyState">State</label><select id="readyState"></select><div id="readyType"><label for="readyPath">Applicant type</label><select id="readyPath"></select></div>'
+ $('readyReport').before(box)
+ const region=$('readyState'),path=$('readyPath')
+ region.innerHTML="<option value=\"\">Choose your state or D.C.</option><option value=\"AL\">Alabama</option><option value=\"AK\">Alaska</option><option value=\"AZ\">Arizona</option><option value=\"AR\">Arkansas</option><option value=\"CA\">California</option><option value=\"CO\">Colorado</option><option value=\"CT\">Connecticut</option><option value=\"DE\">Delaware</option><option value=\"DC\">District of Columbia</option><option value=\"FL\">Florida</option><option value=\"GA\">Georgia</option><option value=\"HI\">Hawaii</option><option value=\"ID\">Idaho</option><option value=\"IL\">Illinois</option><option value=\"IN\">Indiana</option><option value=\"IA\">Iowa</option><option value=\"KS\">Kansas</option><option value=\"KY\">Kentucky</option><option value=\"LA\">Louisiana</option><option value=\"ME\">Maine</option><option value=\"MD\">Maryland</option><option value=\"MA\">Massachusetts</option><option value=\"MI\">Michigan</option><option value=\"MN\">Minnesota</option><option value=\"MS\">Mississippi</option><option value=\"MO\">Missouri</option><option value=\"MT\">Montana</option><option value=\"NE\">Nebraska</option><option value=\"NV\">Nevada</option><option value=\"NH\">New Hampshire</option><option value=\"NJ\">New Jersey</option><option value=\"NM\">New Mexico</option><option value=\"NY\">New York</option><option value=\"NC\">North Carolina</option><option value=\"ND\">North Dakota</option><option value=\"OH\">Ohio</option><option value=\"OK\">Oklahoma</option><option value=\"OR\">Oregon</option><option value=\"PA\">Pennsylvania</option><option value=\"RI\">Rhode Island</option><option value=\"SC\">South Carolina</option><option value=\"SD\">South Dakota</option><option value=\"TN\">Tennessee</option><option value=\"TX\">Texas</option><option value=\"UT\">Utah</option><option value=\"VT\">Vermont</option><option value=\"VA\">Virginia</option><option value=\"WA\">Washington</option><option value=\"WV\">West Virginia</option><option value=\"WI\">Wisconsin</option><option value=\"WY\">Wyoming</option>"
+ region.value=chosenState??previous?.[1]??state.carRegion??''
+ function setOptions(){
+  const code=region.value,options=pathways[code]||[]
+  $('readyType').hidden=!options.length
+  path.replaceChildren()
+  for(const [i,label] of options.entries())path.add(new Option(label,i))
+  const v=chosenPaths[code]??(previous?.[1]===code?Number(previous[2]):state.paths?.[code])
+  if(options[v])path.value=String(v)
+ }
+ setOptions()
+ region.onchange=()=>{chosenState=region.value;setOptions();report()}
+ path.onchange=()=>{chosenPaths[region.value]=Number(path.value);report()}
  function report(){
-  const id=select.value,isCar=id.startsWith('car-'),solo=isCar||['cdlmixed','cdlclassA'].includes(id)
+  const isCar=select.value==='car',code=region.value
+  box.hidden=!isCar
+  if(isCar&&!code){
+   $('readyReport').innerHTML='<p>Choose your state to start a regular car permit practice test. License names vary by state.</p>'
+   return
+  }
+  const f=isCar?examFormat(code,Number(path.value)||0):null
+  const id=isCar?'car-'+code+'-'+f.variant+'-'+f.n:select.value,solo=isCar||['cdlmixed','cdlclassA'].includes(id)
+  const pending=isCar&&state.permitV3?.[testKey(f,false)]?.picks?.length===f.n
   const {practice:p,exams:x}=all[id]||{practice:[],exams:[]}
   const count=p.length,hits=p.reduce((a,b)=>a+b,0),avg=x.length?x.reduce((sum,test)=>sum+test.hits/test.size,0)/x.length:null
   const accuracy=count>=10?hits/count:null
@@ -816,16 +840,17 @@ function drawReadiness(d){
   const value=score==null?null:Math.round(score*100)
   const stage=value===null?'Getting started':solo?'Exam average':accuracy==null?'Preliminary · exams only':avg==null?'Preliminary · practice only':'Practice + exams'
   const usePractice=!solo&&(count<10||avg!==null&&accuracy<avg)
-  const action=isCar?'Take a permit test':usePractice?'Practice this subject':'Take a mock exam'
-  const href=isCar?'car.html':(usePractice?'practice.html':'exam.html')+'?subject='+encodeURIComponent(id.slice(3))
-  const advice=isCar?'Choose the same state and test format for your next attempt.':usePractice?(count<10?'Answer '+(10-count)+' more practice '+(count===9?'question':'questions')+' for a practice score.':'Focus on questions you missed in this subject.'):avg===null?'Submit a mock exam for this subject.':'Take another exam to check your consistency.'
+  const action=isCar?(pending?'Resume':'Start')+' '+region.selectedOptions[0].text+' practice test':usePractice?'Practice this subject':'Take a mock exam'
+  const href=isCar?'car.html?state='+code+'&permit='+f.variant:(usePractice?'practice.html':'exam.html')+'?subject='+encodeURIComponent(id.slice(3))
+  const advice=isCar?f.n+' questions · Submit this test to update your readiness.':usePractice?(count<10?'Answer '+(10-count)+' more practice '+(count===9?'question':'questions')+' for a practice score.':'Focus on questions you missed in this subject.'):avg===null?'Submit a mock exam for this subject.':'Take another exam to check your consistency.'
   const breakdown=(!solo?'<p>Practice <b>'+hits+' / '+count+' correct</b></p>':'')+'<p>Mock exams <b>'+(x.length?x.map(t=>t.hits+'/'+t.size).join(' · '):'None yet')+'</b></p>'
   $('readyReport').innerHTML='<div class="readyLine"><strong>'+(value===null?'—':value+'%')+'</strong><span>'+stage+'</span></div><div class="readyBar"><div style="width:'+(value??0)+'%"></div></div>'+breakdown+'<p>'+advice+'</p><a href="'+href+'">'+action+' →</a><details><summary>How this estimate works</summary><p>'+(solo?'This format uses the average percentage from up to three recent submitted mock exams.':'Your last 50 practice answers count for 40% after 10 answers. The average of your last three submitted mock exams counts for 60%. If only one is available, it supplies the preliminary score.')+' Timed-out questions count as incorrect on exams. Lesson XP and mistake retries are excluded. Tracking starts with this update.</p></details>'
+  if(isCar){const reportBox=$('readyReport');reportBox.prepend(reportBox.querySelector('a'))}
  }
  select.onchange=()=>{selectedTrack=select.value;report()}
  report()
 }
-let selectedTrack
+let chosenState,chosenPaths={},selectedTrack
 
 
  const panel=$('studentHome')
@@ -859,7 +884,7 @@ let selectedTrack
     <p>${active?'Lesson '+(active.next+1)+' of '+active.size:'Review any lesson'} · ${xp} XP earned</p>
     <a href="guides.html#${active?'lesson-'+active.n+'-'+active.next:'academy'}">${active?(a.last||lessons?'Continue studying':'Start studying'):'Review courses'} →</a></div>
     <div class="ring" style="--pct:${lessons/130*100}%"><div><strong>${lessons} / 130</strong>Lessons</div></div></section>
-    <section class="readyCard"><div class="readyTitle"><h2>Exam readiness</h2><select id="readySubject" aria-label="Exam subject"></select></div><div id="readyReport" aria-live="polite"></div><p class="readyNote">Study estimate only. Your actual exam can have different rules and section minimums. Car permit results appear separately after a full state test.</p></section>
+    <section class="readyCard"><div class="readyTitle"><h2>Exam readiness</h2><select id="readySubject" aria-label="Exam subject"></select></div><div id="readyReport" aria-live="polite"></div><p class="readyNote">Study estimate only. Your actual exam can have different rules and section minimums. Car permit scores are separate for each state and test format.</p></section>
     <div class="dashGrid"><section><h2>${icon(glyphs[1])} ${streak}-day streak</h2><div class="week">${week}</div>
     <p>Best streak · ${best} days</p><p>Finish a lesson, rate a flashcard, answer a practice or review question, or submit a test each day.</p></section>
     <section><h2>${icon(glyphs[3])} Mistake review</h2>
@@ -933,3 +958,14 @@ let selectedTrack
  else if(String(savedExam()?.kind)===subject)resumeExam()
  else beginExam(subject)
 })()
+
+if(page===10&&params.has('permit'))window.addEventListener('DOMContentLoaded',()=>{
+ const code=params.get('state'),variant=params.get('permit')
+ if(!code||$('region').value!==code||!regions.some(r=>r[1]===code))return
+ if(variant!=='0'&&!(variant==='1'&&pathways[code]?.[1]))return
+ if((state.paths?.[code]||0)!==Number(variant))changePath(variant)
+ const url=new URL(location.href)
+ url.searchParams.delete('permit')
+ history.replaceState(history.state,'',url)
+ showPermit(false,false)
+},{once:true})
