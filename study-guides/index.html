@@ -44,7 +44,21 @@
     name="twitter:image"
     content="https://cdlmasteryapp.com/ui/social-preview.jpg"
   >
-</head>
+<style>
+.blog-header{height:auto;min-height:72px;padding-block:12px;gap:12px;flex-wrap:wrap;position:static}
+.blog-header nav,.site-footer{flex-wrap:wrap;gap:12px}
+.blog-header nav{display:flex}.blog-header nav a:first-child{display:block}
+.article-body a,.article-hero a,.blog-hero a{text-decoration:underline;text-underline-offset:3px}
+.article-body a{color:#4338ca}.article-hero a,.blog-hero a{color:white}
+.article-body h2,.article-hero h1,.blog-card h2,.blog-hero h1{overflow-wrap:anywhere;text-wrap:balance}
+.article-body p{font-size:17px;line-height:1.72}.article-body h2{line-height:1.18}
+.blog-hero{padding-block:46px}.blog-hero h1{font-size:clamp(36px,6vw,64px)}
+.blog-card:hover{border-color:#756ade}.blog-card:focus-visible,a:focus-visible{outline:3px solid #0284c7;outline-offset:4px}
+.article-meta{flex-wrap:wrap;gap:12px;color:#e1e6ff}
+.reading-ad:empty{display:none}.reading-ad{margin:44px 0;clear:both}
+.jump{margin:20px 0 0;display:flex;gap:18px;flex-wrap:wrap;font-size:15px;font-weight:700}
+@media(max-width:700px){.blog-header nav{gap:6px}.blog-header nav a{padding:10px}.blog-header{align-content:center}.blog-grid{grid-template-columns:minmax(0,1fr)}.article-hero h1{font-size:clamp(29px,8vw,39px)}.article-body{padding:22px 18px}.article-hero{padding:26px 20px}.blog-card{min-height:auto;padding:22px}.blog-card h2{font-size:24px}.article-body ul{padding-left:20px}}
+</style></head>
 
 <body>
   <header class="blog-header">
@@ -60,20 +74,20 @@
     <nav>
       <a href="/blog/">Articles</a>
       <a href="/cdl-manuals/">State Manuals</a>
-      <a href="/">Explore the App</a>
+      <a href="/app.html">Explore the App</a>
     </nav>
   </header>
 
   <section class="blog-hero">
     <span>STRUCTURED CDL LEARNING</span>
 
-    <h1>Choose what you need to master.</h1>
+    <h1>CDL study guides</h1>
 
     <p>
       Build your CDL knowledge by subject. Start with a core test area,
       strengthen an endorsement, or review an inspection topic before test day.
     </p>
-  </section>
+  <nav class="jump"><a href="/guides.html">Study Academy · 40 lessons →</a><a href="/practice.html">Free practice tests</a><a href="/car.html">Car permits</a></nav></section>
 
   <main class="blog-grid">
     <a class="blog-card" href="/blog/cdl-general-knowledge-test.html">
@@ -147,70 +161,15 @@
       </footer>
     </a>
 
-    <article class="blog-card" aria-label="Tank Vehicles guide coming soon">
-      <span class="category">ENDORSEMENT · COMING SOON</span>
-      <h2>Tank Vehicles</h2>
-      <p>
-        Prepare for liquid surge, outage, bulk-tank inspections, rollover risk,
-        valves, loading, and safe tanker operation.
-      </p>
-      <footer>
-        <span>In development</span>
-        <b>Coming soon</b>
-      </footer>
-    </article>
+    <a class="blog-card" href="/guides.html#g4"><span class="category">ENDORSEMENT</span><h2>Tank Vehicles</h2><p>Learn how liquid surge affects braking and turns, why a tank needs expansion space and what to check before moving.</p><footer><span>Study Academy</span><b>Open guide →</b></footer></a>
 
-    <article
-      class="blog-card"
-      aria-label="Doubles and Triples guide coming soon"
-    >
-      <span class="category">ENDORSEMENT · COMING SOON</span>
-      <h2>Doubles and Triples</h2>
-      <p>
-        Learn converter dollies, coupling order, inspections, handling,
-        rollover risk, and emergency decisions for multiple trailers.
-      </p>
-      <footer>
-        <span>In development</span>
-        <b>Coming soon</b>
-      </footer>
-    </article>
+    <a class="blog-card" href="/guides.html#g5"><span class="category">ENDORSEMENT</span><h2>Doubles and Triples</h2><p>Review dolly connections, trailer stability, air supply and the extra space needed for multiple trailers.</p><footer><span>Study Academy</span><b>Open guide →</b></footer></a>
 
-    <article
-      class="blog-card"
-      aria-label="Passenger Transport guide coming soon"
-    >
-      <span class="category">ENDORSEMENT · COMING SOON</span>
-      <h2>Passenger Transport</h2>
-      <p>
-        Review passenger safety, loading and unloading, vehicle inspection,
-        emergency procedures, prohibited practices, and safe operation.
-      </p>
-      <footer>
-        <span>In development</span>
-        <b>Coming soon</b>
-      </footer>
-    </article>
+    <a class="blog-card" href="/guides.html#g6"><span class="category">ENDORSEMENT</span><h2>Passenger Transport</h2><p>Check aisles, exits and baggage before boarding, then review safe stops and railroad crossings.</p><footer><span>Study Academy</span><b>Open guide →</b></footer></a>
 
-    <article class="blog-card" aria-label="School Bus guide coming soon">
-      <span class="category">ENDORSEMENT · COMING SOON</span>
-      <h2>School Bus</h2>
-      <p>
-        Prepare for danger zones, student loading, railroad crossings,
-        emergency evacuation, inspections, and student management.
-      </p>
-      <footer>
-        <span>In development</span>
-        <b>Coming soon</b>
-      </footer>
-    </article>
+    <a class="blog-card" href="/guides.html#g7"><span class="category">ENDORSEMENT</span><h2>School Bus</h2><p>Study the danger zones around a bus, mirror checks, student counts and end-of-route inspections.</p><footer><span>Study Academy</span><b>Open guide →</b></footer></a>
   </main>
 
-  <footer class="site-footer">
-    <span>&copy; 2026 CDL Mastery</span>
-    <a href="/blog/">Articles</a>
-    <a href="/cdl-manuals/">State Manuals</a>
-    <a href="/privacy.html">Privacy Policy</a>
-  </footer>
+  <footer class="site-footer"><span>© 2026 CDL Mastery</span><a href="/">Learning center</a><a href="/about.html">About</a><a href="/contact.html">Contact</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></footer>
 </body>
 </html>
