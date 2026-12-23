@@ -647,7 +647,7 @@ const good=i=>paper[i].row[1][s.picks[i]]===paper[i].row[2]
 const score=paper.filter((_,i)=>good(i)).length
 const name=paper[0].row[7]
 const grade=gradePaper(f,paper,good)
-student.permit(paper,s.picks,code)
+student.permit(paper,s.picks,code,local,f,score)
 state.scores[key+'-permit']=score+' / '+f.n+' · '+(grade.passed?'Passed':'Did not pass')
 delete state.permitV3[key]
 persist();drawState()
@@ -768,20 +768,66 @@ const student=(()=>{
    if(index>=0){data.miss.splice(index,1);data.cleared++}
   }else if(index<0)data.miss.push({q,o,c,e,topic})
  }
- function practice(row,choice,label){update(d=>record(d,row,choice,label))}
+ function practice(row,choice,label){update(d=>{
+  record(d,row,choice,label)
+  const i=cdlTitles.indexOf(label)
+  if(i>=0)trackStudy(d,'cdl'+i,choice===row[2])
+ })}
  function finishTest(){
   update(d=>{
+   if(mode==='Exam'&&liveAttempt)trackStudy(d,'cdl'+liveAttempt.kind,null,{hits:qs.filter((r,i)=>r[2]===results[i]).length,size:qs.length})
    if(mode==='Exam')qs.forEach((row,i)=>record(d,row,results[i],cdlTitles[row[4]]))
    if(mode!=='Exam'&&qs.length&&qs.every((row,i)=>row[2]===results[i]))d.perfect=true
   })
  }
- function permit(paper,picks,code){
+ function permit(paper,picks,code,local,f,score){
+  if(!local)update(d=>trackStudy(d,"car-"+code+"-"+Number(f.variant||0)+"-"+paper.length,null,{hits:score,size:paper.length}))
   update(d=>paper.forEach(({row,pic},i)=>{
    const copy=row.slice()
    if(Number.isInteger(pic))copy[0]=sign(pic)+copy[0]
    record(d,copy,row[1][picks[i]],code+' permit')
   }))
  }
+ function trackStudy(data,id,answer,exam){
+ const all=data.readiness??={}
+ const entry=all[id]??={practice:[],exams:[]}
+ if(exam)entry.exams=[...entry.exams,exam].slice(-3)
+ else entry.practice=[...entry.practice,Number(answer)].slice(-50)
+ data.recentTrack=id
+}
+function drawReadiness(d){
+ const all=d.readiness||{}
+ const tracks=cdlTitles.map((title,i)=>['cdl'+i,title])
+ tracks.push(['cdlmixed','Mixed review'],['cdlclassA','Pennsylvania Class A'])
+ for(const id of Object.keys(all).sort()){
+  const m=id.match(/^car-([A-Z]{2})-(\d+)-(\d+)$/)
+  if(m)tracks.push([id,m[1]+' permit · '+m[3]+' questions'])
+ }
+ const select=$('readySubject')
+ for(const [id,label] of tracks)select.add(new Option(label,id))
+ const recent=selectedTrack||d.recentTrack
+ if(tracks.some(t=>t[0]===recent))select.value=recent
+ function report(){
+  const id=select.value,isCar=id.startsWith('car-'),solo=isCar||['cdlmixed','cdlclassA'].includes(id)
+  const {practice:p,exams:x}=all[id]||{practice:[],exams:[]}
+  const count=p.length,hits=p.reduce((a,b)=>a+b,0),avg=x.length?x.reduce((sum,test)=>sum+test.hits/test.size,0)/x.length:null
+  const accuracy=count>=10?hits/count:null
+  const score=avg==null?accuracy:accuracy==null?avg:0.6*avg+0.4*accuracy
+  const value=score==null?null:Math.round(score*100)
+  const stage=value===null?'Getting started':solo?'Exam average':accuracy==null?'Preliminary · exams only':avg==null?'Preliminary · practice only':'Practice + exams'
+  const usePractice=!solo&&(count<10||avg!==null&&accuracy<avg)
+  const action=isCar?'Take a permit test':usePractice?'Practice this subject':'Take a mock exam'
+  const href=isCar?'car.html':usePractice?'practice.html':'exam.html'
+  const advice=isCar?'Choose the same state and test format for your next attempt.':usePractice?(count<10?'Answer '+(10-count)+' more practice '+(count===9?'question':'questions')+' for a practice score.':'Focus on questions you missed in this subject.'):avg===null?'Submit a mock exam for this subject.':'Take another exam to check your consistency.'
+  const breakdown=(!solo?'<p>Practice <b>'+hits+' / '+count+' correct</b></p>':'')+'<p>Mock exams <b>'+(x.length?x.map(t=>t.hits+'/'+t.size).join(' · '):'None yet')+'</b></p>'
+  $('readyReport').innerHTML='<div class="readyLine"><strong>'+(value===null?'—':value+'%')+'</strong><span>'+stage+'</span></div><div class="readyBar"><div style="width:'+(value??0)+'%"></div></div>'+breakdown+'<p>'+advice+'</p><a href="'+href+'">'+action+' →</a><details><summary>How this estimate works</summary><p>'+(solo?'This format uses the average percentage from up to three recent submitted mock exams.':'Your last 50 practice answers count for 40% after 10 answers. The average of your last three submitted mock exams counts for 60%. If only one is available, it supplies the preliminary score.')+' Timed-out questions count as incorrect on exams. Lesson XP and mistake retries are excluded. Tracking starts with this update.</p></details>'
+ }
+ select.onchange=()=>{selectedTrack=select.value;report()}
+ report()
+}
+let selectedTrack
+
+
  const panel=$('studentHome')
  if(panel){
   const names=["Air Brakes","Pre-Trip Inspection","Road Signs","HazMat Placards","Intersections","Turns","Railroad Crossings","Work Zones","Following Distance","Speed Management","Lane Positioning","Parking & Backing","Curves & Downgrades","Night Driving","Bad Weather Driving","Hazard Perception","Emergency Actions"]
@@ -813,6 +859,7 @@ const student=(()=>{
     <p>${active?'Lesson '+(active.next+1)+' of '+active.size:'Review any lesson'} · ${xp} XP earned</p>
     <a href="guides.html#${active?'lesson-'+active.n+'-'+active.next:'academy'}">${active?(a.last||lessons?'Continue studying':'Start studying'):'Review courses'} →</a></div>
     <div class="ring" style="--pct:${lessons/130*100}%"><div><strong>${lessons} / 130</strong>Lessons</div></div></section>
+    <section class="readyCard"><div class="readyTitle"><h2>Exam readiness</h2><select id="readySubject" aria-label="Exam subject"></select></div><div id="readyReport" aria-live="polite"></div><p class="readyNote">Study estimate only. Your actual exam can have different rules and section minimums. Car permit results appear separately after a full state test.</p></section>
     <div class="dashGrid"><section><h2>${icon(glyphs[1])} ${streak}-day streak</h2><div class="week">${week}</div>
     <p>Best streak · ${best} days</p><p>Finish a lesson, rate a flashcard, answer a practice or review question, or submit a test each day.</p></section>
     <section><h2>${icon(glyphs[3])} Mistake review</h2>
@@ -823,6 +870,7 @@ const student=(()=>{
     <div class="dashTop"><h2>Badges</h2><b>${earned} of 6 earned</b></div>
     <div class="awards">${badges.map(([name,goal,on],i)=>`<article class="${on?'earned':''}"><i>${icon(glyphs[i])}</i><div><strong>${name}</strong><p>${goal}</p><small>${on?'✓ Earned':'Locked'}</small></div></article>`).join('')}</div>
     <p class="localNote">Free · No account needed. Lessons and XP carry over. Activity dates, accuracy and missed questions count from your first session with this dashboard update. Progress stays in this browser. Clearing site data resets it. <a href="privacy.html">Privacy</a></p>`
+   drawReadiness(d)
    if($('reviewNow'))$('reviewNow').onclick=()=>review(shuffle(d.miss),0,0)
   }
   // Only reconstruct basic shapes and text from locally saved picture questions.
