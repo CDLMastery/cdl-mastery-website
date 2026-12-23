@@ -38,7 +38,7 @@ function pop(s){inside.innerHTML=s;if(!modal.open)modal.showModal();modal.scroll
 function btn(n,f,c='primary'){return '<button class="'+c+'" onclick="'+f+'">'+n+'</button>'}
 function info(i){pop('<h2>'+['About CDL Mastery','Contact','Learning site privacy','Terms of use'][i]+'</h2><p>'+['CDL Mastery is an independent learning project for U.S. car and commercial drivers. These lessons pair original study examples with practice material from the CDL Mastery app. This site does not issue licenses or training certificates. <a href="https://cdlmasteryapp.com/about.html">About the publisher ↗</a>','For corrections, include the topic, question wording and your state. Leave out license numbers and personal records. <a href="https://cdlmasteryapp.com/contact.html">Contact CDL Mastery ↗</a>','Study progress, quiz history and preferences are saved in this browser. Clear site data to reset them. Our hosts process requests, which can include IP addresses and page URLs. The app preview offers optional analytics and email signup. <a href="/privacy.html#website">Read the website privacy policy and manage your choices ↗</a>','Use these exercises for personal study. They are unofficial and cannot guarantee a passing score or replace supervised training, official manuals or current regulations. Use only while safely parked. <a href="https://cdlmasteryapp.com/terms.html">Publisher terms ↗</a>'][i]+'</p>')}
 function findAll(){pop('<h2>Search resources</h2><input id="query" aria-label="Search resources" placeholder="Try air brakes"><div id="results"></div>');let q=$('query');q.focus();q.oninput=()=>$('results').innerHTML=search.filter(([n])=>n.toLowerCase().includes(q.value.trim().toLowerCase())).slice(0,15).map(([n,url])=>'<a href="'+url+'" onclick="modal.close()">'+n+'</a>').join('')||'No results';q.oninput()}
-document.addEventListener('keydown',e=>{if(e.key==='/'&&!modal.open&&e.target.tagName!=='INPUT'){e.preventDefault();findAll()}})
+document.addEventListener('keydown',e=>{if(e.key==='/'&&!$('replaceExam')?.open&&!modal.open&&e.target.tagName!=='INPUT'){e.preventDefault();findAll()}})
 function flip(arr,i){arr.includes(i)?arr.splice(arr.indexOf(i),1):arr.push(i);persist()}
 function save(i){flip(state.saved,i);refresh()}
 function refresh(){document.querySelectorAll('.save').forEach(b=>{let on=state.saved.includes(+b.dataset.i);b.setAttribute('aria-pressed',on);if(page===9)b.parentElement.hidden=!on});if(page===9)$('empty').hidden=!!state.saved.length}
@@ -722,8 +722,22 @@ function resumeExam(){
  start(list,'Exam',()=>exam(s.kind),s)
 }
 function beginExam(kind){
- if(savedExam()&&!confirm('Start a new exam and replace your saved attempt?'))return
- exam(kind)
+ const saved=savedExam()
+ if(!saved)return exam(kind)
+ const prompt=$('replaceExam')
+ if(!prompt){
+  if(confirm('Start a new exam and replace your saved attempt?'))exam(kind)
+  return
+ }
+ if(prompt.open)return
+ $('newSubject').textContent=examName(kind)
+ $('oldSubject').textContent=examName(saved.kind)
+ $('savedAt').textContent=(saved.at+1)+' of '+saved.rows.length
+ prompt.returnValue='cancel'
+ prompt.onclose=()=>{
+  if(prompt.returnValue==='replace')exam(kind)
+ }
+ prompt.showModal()
 }
 function pauseExam(){
  if(!liveAttempt)return
