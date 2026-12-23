@@ -1,15 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-NX0ECENW8P"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-
-  gtag('config', 'G-NX0ECENW8P');
-</script>
+  
   <meta charset="utf-8">
 
   <meta
@@ -99,7 +91,7 @@
     name="twitter:image"
     content="https://cdlmasteryapp.com/ui/social-preview.jpg"
   >
-</head>
+<style>body>footer>div{display:flex;flex-wrap:wrap;white-space:normal;gap:14px;min-width:0}body>footer>*{min-width:0;max-width:100%}#analytics-choice button{background:white;color:#352888;border:1px solid #a69de8;box-shadow:none}#analytics-choice button:hover{background:#ede9ff}@media(max-width:680px){body>footer{display:flex;flex-direction:column;gap:22px;align-items:start;padding:28px 18px}body>footer>div{justify-content:start;max-width:100%}body>footer>div a{white-space:normal}#analytics-choice{margin-inline:16px!important}}</style></head>
 
 <body>
   <header class="topbar">
@@ -133,7 +125,7 @@
           </span>
 
           <span class="launch-badge">
-            iOS &amp; Android · Coming Soon
+            Mobile app preview
           </span>
         </div>
 
@@ -158,25 +150,7 @@
           </a>
         </div>
 
-        <div class="hero-store-row">
-          <a class="store-button coming-soon" href="#access">
-            <span class="store-icon" aria-hidden="true">▶</span>
-
-            <span>
-              <small>COMING SOON ON</small>
-              <strong>Google Play</strong>
-            </span>
-          </a>
-
-          <a class="store-button coming-soon" href="#access">
-            <span class="store-icon apple-icon" aria-hidden="true">●</span>
-
-            <span>
-              <small>COMING SOON ON THE</small>
-              <strong>App Store</strong>
-            </span>
-          </a>
-        </div>
+        <div class="hero-store-row"><a class="btn btn-secondary" href="/guides.html">Study free online →</a><a class="btn btn-secondary" href="/practice.html">Practice tests →</a></div>
 
         <p class="trust-note">
           Built for serious CDL learners preparing for knowledge tests,
@@ -1115,7 +1089,7 @@
         >
 
         <div>
-          <span class="kicker">COMING TO IOS & ANDROID</span>
+          <span class="kicker">APP UPDATES</span>
 
           <h2>
             Prepare for the permit. Build knowledge for the road.
@@ -1140,11 +1114,42 @@
         </button>
 
         <small>
-          No spam. Unsubscribe at any time.
+          Formspree handles your email for updates. <a href="/privacy.html#website" style="text-decoration:underline">Privacy and unsubscribe options</a>
         </small>
       </form>
     </section>
-  </main>
+  <section id="analytics-choice" style="margin:24px auto;padding:22px;max-width:760px;border:1px solid #ccd5e2;border-radius:18px;background:#fff;color:#162b4a">
+<h2 style="font-size:22px">Analytics preferences</h2><p style="margin:12px 0;line-height:1.6">Optional Google Analytics cookies help CDL Mastery measure visits and interactions on this preview. The page works with analytics off. <a style="text-decoration:underline" href="/privacy.html#website">Website privacy</a></p>
+<div style="display:flex;flex-wrap:wrap;gap:10px"><button type="button" class="btn btn-secondary" id="analytics-off">Keep analytics off</button><button type="button" class="btn btn-secondary" id="analytics-on">Allow analytics</button></div><p role="status" style="margin-top:10px" id="analytics-status"></p></section>
+<script>
+(()=>{
+const key='cdlm.allowAnalytics.v1',tag='G-NX0ECENW8P',msg=document.getElementById('analytics-status')
+let loaded=false
+function choice(on,save){
+ let saved=true
+ if(save)try{localStorage.setItem(key,on?'yes':'no')}catch{saved=false}
+ msg.textContent='Analytics are '+(on?'on.':'off.')+(saved?'':' This choice lasts for this page only.')
+ window['ga-disable-'+tag]=!on
+ if(!on)return
+ if(loaded)return
+ loaded=true
+ window.dataLayer=window.dataLayer||[]
+ function gtag(){window.dataLayer.push(arguments)}
+ gtag('js',new Date())
+ gtag('config',tag,{allow_google_signals:false,allow_ad_personalization_signals:false})
+ const script=document.createElement('script')
+ script.async=true
+ script.src='https://www.googletagmanager.com/gtag/js?id='+tag
+ document.head.appendChild(script)
+}
+document.getElementById('analytics-off').onclick=()=>choice(false,true)
+document.getElementById('analytics-on').onclick=()=>choice(true,true)
+let initial=false
+try{initial=localStorage.getItem(key)==='yes'}catch{}
+choice(initial,false)
+addEventListener('storage',e=>{if(e.key===key||e.key===null)choice(e.newValue==='yes',false)})
+})()
+</script></main>
 
   <footer>
     <a class="wordmark" href="#top">
